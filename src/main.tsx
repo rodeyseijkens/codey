@@ -24,7 +24,7 @@ import { App } from "./ui/app";
 import { resolveThemeAsync } from "./ui/theme/resolve";
 import { startWatcher } from "./watch";
 
-const VERSION = "0.6.0"; // x-release-please-version
+const VERSION = "0.6.1"; // x-release-please-version
 
 type CliFlags = {
   mode?: string;
