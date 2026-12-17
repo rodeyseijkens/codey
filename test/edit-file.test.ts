@@ -16,10 +16,7 @@ import {
   setStore,
 } from "../src/state/store";
 import type { CommitEntry, FileDiff, FileStatus } from "../src/types";
-import { afterAll, afterEach, describe, expect, test } from "bun:test";
-
-/** Long enough for the fake editor to finish if it starts before suspend resolves. */
-const SUSPEND_DELAY_MS = 200;
+import { afterAll, afterEach, describe, expect, spyOn, test } from "bun:test";
 
 const dirs: string[] = [];
 const savedEnv = {
@@ -30,7 +27,20 @@ const savedEnv = {
 afterEach(() => {
   process.env.EDITOR = savedEnv.EDITOR;
   process.env.VISUAL = savedEnv.VISUAL;
+  setEditorHandlers({ resume: settled, suspend: settled });
 });
+
+function settled(): Promise<void> {
+  return Promise.resolve();
+}
+
+function deferred(): { promise: Promise<void>; resolve: () => void } {
+  let resolve = (): void => undefined;
+  const promise = new Promise<void>((res) => {
+    resolve = res;
+  });
+  return { promise, resolve };
+}
 
 afterAll(async () => {
   await Promise.all(
@@ -227,23 +237,27 @@ describe("editFocusedFile", () => {
     const dir = await makeScratch();
     const target = join(dir, "a.txt");
     await writeFile(target, "v1\n");
-    process.env.VISUAL = await writeFakeEditor(dir);
+    const editor = await writeFakeEditor(dir);
+    process.env.VISUAL = editor;
 
     const events: string[] = [];
     let loadCount = 0;
+    const suspendCalled = deferred();
+    const suspendDone = deferred();
     setEditorHandlers({
-      resume: async () => {
+      resume: () => {
         events.push("resume");
-        await Bun.sleep(0);
+        return Promise.resolve();
       },
       // The renderer leaves the screen asynchronously; the editor must not
       // start until that finishes, or the TUI paints over it.
       suspend: async () => {
         events.push("suspend");
-        await Bun.sleep(SUSPEND_DELAY_MS);
-        events.push(`suspended before edit: ${await Bun.file(target).text()}`);
+        suspendCalled.resolve();
+        await suspendDone.promise;
       },
     });
+    const spawn = spyOn(Bun, "spawn");
     const store = setupStore({ focus: "diff" }, dir);
     store.set({
       changesets: [
@@ -268,13 +282,16 @@ describe("editFocusedFile", () => {
       },
     });
 
-    await editFocusedFile();
+    const editing = editFocusedFile();
+    await suspendCalled.promise;
+    expect(spawn).not.toHaveBeenCalled();
 
-    expect(events).toEqual([
-      "suspend",
-      "suspended before edit: v1\n",
-      "resume",
-    ]);
+    suspendDone.resolve();
+    await editing;
+
+    expect(spawn.mock.calls[0]?.[0]).toEqual([editor, target]);
+    spawn.mockRestore();
+    expect(events).toEqual(["suspend", "resume"]);
     expect(await Bun.file(target).text()).toContain("edited");
     expect(store.getState().editorBusy).toBe(false);
     expect(loadCount).toBe(1);
