@@ -410,7 +410,7 @@ export function DiffPane() {
       return;
     }
     const { viewport } = scroll;
-    const { slider } = scroll.verticalScrollBar;
+    const bar = scroll.verticalScrollBar;
     const sync = () => {
       const { height } = viewport;
       const { scrollTop } = scroll;
@@ -421,10 +421,10 @@ export function DiffPane() {
       );
     };
     sync();
-    slider.on("change", sync);
+    bar.on("change", sync);
     viewport.on("resize", sync);
     return () => {
-      slider.off("change", sync);
+      bar.off("change", sync);
       viewport.off("resize", sync);
     };
   }, [hasDiffContent]);
