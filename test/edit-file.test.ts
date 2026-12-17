@@ -18,6 +18,9 @@ import {
 import type { CommitEntry, FileDiff, FileStatus } from "../src/types";
 import { afterAll, afterEach, describe, expect, test } from "bun:test";
 
+/** Long enough for the fake editor to finish if it starts before suspend resolves. */
+const SUSPEND_DELAY_MS = 200;
+
 const dirs: string[] = [];
 const savedEnv = {
   EDITOR: process.env.EDITOR,
@@ -229,11 +232,16 @@ describe("editFocusedFile", () => {
     const events: string[] = [];
     let loadCount = 0;
     setEditorHandlers({
-      resume: () => {
+      resume: async () => {
         events.push("resume");
+        await Bun.sleep(0);
       },
-      suspend: () => {
+      // The renderer leaves the screen asynchronously; the editor must not
+      // start until that finishes, or the TUI paints over it.
+      suspend: async () => {
         events.push("suspend");
+        await Bun.sleep(SUSPEND_DELAY_MS);
+        events.push(`suspended before edit: ${await Bun.file(target).text()}`);
       },
     });
     const store = setupStore({ focus: "diff" }, dir);
@@ -262,7 +270,11 @@ describe("editFocusedFile", () => {
 
     await editFocusedFile();
 
-    expect(events).toEqual(["suspend", "resume"]);
+    expect(events).toEqual([
+      "suspend",
+      "suspended before edit: v1\n",
+      "resume",
+    ]);
     expect(await Bun.file(target).text()).toContain("edited");
     expect(store.getState().editorBusy).toBe(false);
     expect(loadCount).toBe(1);

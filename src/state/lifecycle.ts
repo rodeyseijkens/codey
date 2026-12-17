@@ -1,7 +1,7 @@
 let quitHandler: (() => void) | null = null;
 let restartHandler: (() => void) | null = null;
-let suspendHandler: (() => void) | null = null;
-let resumeHandler: (() => void) | null = null;
+let suspendHandler: (() => Promise<void>) | null = null;
+let resumeHandler: (() => Promise<void>) | null = null;
 
 export function setQuitHandler(fn: () => void): void {
   quitHandler = fn;
@@ -12,19 +12,19 @@ export function setRestartHandler(fn: () => void): void {
 }
 
 export function setEditorHandlers(handlers: {
-  resume: () => void;
-  suspend: () => void;
+  resume: () => Promise<void>;
+  suspend: () => Promise<void>;
 }): void {
   suspendHandler = handlers.suspend;
   resumeHandler = handlers.resume;
 }
 
-export function suspendForEditor(): void {
-  suspendHandler?.();
+export async function suspendForEditor(): Promise<void> {
+  await suspendHandler?.();
 }
 
-export function resumeFromEditor(): void {
-  resumeHandler?.();
+export async function resumeFromEditor(): Promise<void> {
+  await resumeHandler?.();
 }
 
 export function restart(): void {

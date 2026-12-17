@@ -84,7 +84,7 @@ export async function editFocusedFile(): Promise<void> {
 
   const cmd = editorCommand(state.editor);
   store.set({ editorBusy: true });
-  suspendForEditor();
+  await suspendForEditor();
   try {
     const proc = Bun.spawn([...cmd, abs], {
       cwd: state.repoRoot,
@@ -104,7 +104,7 @@ export async function editFocusedFile(): Promise<void> {
       `failed to open editor: ${err instanceof Error ? err.message : String(err)}`,
     );
   } finally {
-    resumeFromEditor();
+    await resumeFromEditor();
     store.set({ editorBusy: false });
     await refresh();
   }
