@@ -5,7 +5,7 @@
 #
 # Fast path: download the standalone GitHub Release binary for this platform.
 # Fallback: install deps, then compile a standalone binary from source
-# (needs bun, and pnpm for OpenTUI native packages).
+# (needs bun 1.3.14+, and pnpm for OpenTUI native packages).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -65,7 +65,7 @@ fetch_prebuilt() {
 
 build_from_source() {
   if ! command -v bun >/dev/null 2>&1; then
-    echo "codey: bun is required to build from source (https://bun.sh)." >&2
+    echo "codey: bun 1.3.14+ is required to build from source (https://bun.sh)." >&2
     exit 1
   fi
   cd "$ROOT"

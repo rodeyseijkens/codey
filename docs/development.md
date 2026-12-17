@@ -4,7 +4,7 @@ How to build codey from source, what the project layout looks like, and how it r
 
 ## Running from source
 
-Requirements: Node.js 22+ (or Bun) and pnpm for installing dependencies. The project uses pnpm's `supportedArchitectures` to link the native `@opentui/core-*` packages for every target, so install with pnpm rather than bun.
+Requirements: Bun 1.3.14 or newer to run and build codey (OpenTUI 0.9 requires it), and pnpm, which needs Node.js 22.13+, for installing dependencies. Release binaries bundle their own runtime, so none of this applies to installing codey. The project uses pnpm's `supportedArchitectures` to link the native `@opentui/core-*` packages for every target, so install with pnpm rather than bun.
 
 ```sh
 git clone https://github.com/rodeyseijkens/codey
