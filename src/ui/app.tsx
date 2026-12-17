@@ -4,7 +4,7 @@ import { KeymapProvider } from "@opentui/keymap/react";
 import { useKeyboard } from "@opentui/react";
 
 import { handleCtrlC } from "../state/ctrl-c";
-import { restart } from "../state/lifecycle";
+import { quit, restart } from "../state/lifecycle";
 import { getStore, useAppState } from "../state/store";
 import { BottomBar } from "./bottom-bar";
 import { ColorProvider } from "./color-context";
@@ -29,7 +29,7 @@ export function App({ keymap }: { keymap: Keymap<Renderable, KeyEvent> }) {
     if (s.fatalError) {
       const name = e.name?.toLowerCase() ?? "";
       if (name === "q" || (e.ctrl && name === "c")) {
-        process.exit(0);
+        quit();
       } else if (name === "r") {
         restart();
       }
