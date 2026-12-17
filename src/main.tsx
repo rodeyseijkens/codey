@@ -17,6 +17,7 @@ import {
   setRestartHandler,
 } from "./state/lifecycle";
 import { AppStore, getStore, setStore } from "./state/store";
+import { closeRenderer, openControllingTty } from "./terminal";
 import type { LoaderMode } from "./types";
 import { parseDiffMode, parseSidebarView } from "./types";
 import { App } from "./ui/app";
@@ -24,7 +25,6 @@ import { resolveThemeAsync } from "./ui/theme/resolve";
 import { startWatcher } from "./watch";
 
 const VERSION = "0.6.0"; // x-release-please-version
-const EXIT_DELAY_MS = 50;
 
 type CliFlags = {
   mode?: string;
@@ -43,6 +43,7 @@ type RunOptions = {
 };
 
 let renderer: CliRenderer | null = null;
+let controllingTty: ReturnType<typeof openControllingTty> | null = null;
 let stopWatcher: (() => void) | null = null;
 let sessionOpts: RunOptions | null = null;
 let disposeLayers: (() => void) | null = null;
@@ -165,6 +166,17 @@ async function startSession(opts: RunOptions): Promise<void> {
   await refresh();
 }
 
+/** Restore the terminal, release the tty, and exit. */
+async function shutdown(): Promise<void> {
+  stopWatcher?.();
+  if (renderer) {
+    await closeRenderer(renderer);
+  }
+  controllingTty?.input.destroy();
+  controllingTty?.output.destroy();
+  process.exit(0);
+}
+
 async function boot(opts: RunOptions): Promise<void> {
   setStore(new AppStore());
 
@@ -174,15 +186,9 @@ async function boot(opts: RunOptions): Promise<void> {
     useMouse: true,
   };
   if (isPipedStdin && (opts.mode === "pager" || opts.mode === "patch")) {
-    const { createReadStream, createWriteStream, openSync } = await import(
-      "node:fs"
-    );
-    rendererConfig.stdin = createReadStream("/dev/tty", {
-      fd: openSync("/dev/tty", "r"),
-    }) as unknown as NodeJS.ReadStream;
-    rendererConfig.stdout = createWriteStream("/dev/tty", {
-      fd: openSync("/dev/tty", "w"),
-    }) as unknown as NodeJS.WriteStream;
+    controllingTty = openControllingTty();
+    rendererConfig.stdin = controllingTty.input;
+    rendererConfig.stdout = controllingTty.output;
   }
 
   renderer = await createCliRenderer(rendererConfig);
@@ -195,11 +201,7 @@ async function boot(opts: RunOptions): Promise<void> {
     },
   });
   setQuitHandler(() => {
-    if (stopWatcher) {
-      stopWatcher();
-    }
-    void renderer?.destroy();
-    setTimeout(() => process.exit(0), EXIT_DELAY_MS);
+    void shutdown();
   });
 
   keymapRef = createDefaultOpenTuiKeymap(renderer);
