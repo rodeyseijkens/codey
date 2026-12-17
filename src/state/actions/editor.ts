@@ -84,10 +84,52 @@ export async function editFocusedFile(): Promise<void> {
 
   const cmd = editorCommand(state.editor);
   store.set({ editorBusy: true });
-  await suspendForEditor();
   try {
-    const proc = Bun.spawn([...cmd, abs], {
-      cwd: state.repoRoot,
+    await suspendForEditor();
+  } catch (err) {
+    // A suspend that fails late has already halted rendering and paused
+    // input; resuming brings them back. When nothing was suspended, resume
+    // rejects too, which is expected and not worth a second toast.
+    try {
+      await resumeFromEditor();
+    } catch {
+      // Expected when nothing was suspended. Either way the suspend failure
+      // below is the error worth showing.
+    }
+    store.set({ editorBusy: false });
+    store.showToast(
+      TOAST_KINDS.error,
+      `cannot leave the screen for the editor: ${describeError(err)}`,
+    );
+    return;
+  }
+  await runEditor(store, cmd, abs, state.repoRoot);
+  try {
+    await resumeFromEditor();
+  } catch (err) {
+    store.showToast(
+      TOAST_KINDS.error,
+      `failed to restore the screen: ${describeError(err)}`,
+    );
+  }
+  store.set({ editorBusy: false });
+  await refresh();
+}
+
+function describeError(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+/** Run the editor on the inherited TTY. Never throws: failures become toasts. */
+async function runEditor(
+  store: Store,
+  cmd: string[],
+  filePath: string,
+  cwd: string,
+): Promise<void> {
+  try {
+    const proc = Bun.spawn([...cmd, filePath], {
+      cwd,
       env: process.env,
       stdio: ["inherit", "inherit", "inherit"],
     });
@@ -101,11 +143,7 @@ export async function editFocusedFile(): Promise<void> {
   } catch (err) {
     store.showToast(
       TOAST_KINDS.error,
-      `failed to open editor: ${err instanceof Error ? err.message : String(err)}`,
+      `failed to open editor: ${describeError(err)}`,
     );
-  } finally {
-    await resumeFromEditor();
-    store.set({ editorBusy: false });
-    await refresh();
   }
 }

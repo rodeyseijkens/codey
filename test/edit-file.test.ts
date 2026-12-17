@@ -16,7 +16,15 @@ import {
   setStore,
 } from "../src/state/store";
 import type { CommitEntry, FileDiff, FileStatus } from "../src/types";
-import { afterAll, afterEach, describe, expect, spyOn, test } from "bun:test";
+import {
+  afterAll,
+  afterEach,
+  describe,
+  expect,
+  mock,
+  spyOn,
+  test,
+} from "bun:test";
 
 const dirs: string[] = [];
 const savedEnv = {
@@ -32,14 +40,6 @@ afterEach(() => {
 
 function settled(): Promise<void> {
   return Promise.resolve();
-}
-
-function deferred(): { promise: Promise<void>; resolve: () => void } {
-  let resolve = (): void => undefined;
-  const promise = new Promise<void>((res) => {
-    resolve = res;
-  });
-  return { promise, resolve };
 }
 
 afterAll(async () => {
@@ -242,8 +242,8 @@ describe("editFocusedFile", () => {
 
     const events: string[] = [];
     let loadCount = 0;
-    const suspendCalled = deferred();
-    const suspendDone = deferred();
+    const suspendCalled = Promise.withResolvers<void>();
+    const suspendDone = Promise.withResolvers<void>();
     setEditorHandlers({
       resume: () => {
         events.push("resume");
@@ -257,7 +257,6 @@ describe("editFocusedFile", () => {
         await suspendDone.promise;
       },
     });
-    const spawn = spyOn(Bun, "spawn");
     const store = setupStore({ focus: "diff" }, dir);
     store.set({
       changesets: [
@@ -282,19 +281,98 @@ describe("editFocusedFile", () => {
       },
     });
 
-    const editing = editFocusedFile();
-    await suspendCalled.promise;
-    expect(spawn).not.toHaveBeenCalled();
+    const spawn = spyOn(Bun, "spawn");
+    try {
+      const editing = editFocusedFile();
+      await suspendCalled.promise;
+      expect(spawn).not.toHaveBeenCalled();
 
-    suspendDone.resolve();
-    await editing;
+      suspendDone.resolve();
+      await editing;
 
-    expect(spawn.mock.calls[0]?.[0]).toEqual([editor, target]);
-    spawn.mockRestore();
+      expect(spawn.mock.calls[0]?.[0]).toEqual([editor, target]);
+    } finally {
+      spawn.mockRestore();
+    }
     expect(events).toEqual(["suspend", "resume"]);
     expect(await Bun.file(target).text()).toContain("edited");
     expect(store.getState().editorBusy).toBe(false);
     expect(loadCount).toBe(1);
+  });
+
+  function storeWithFile(
+    dir: string,
+    path: string,
+  ): {
+    loads: () => number;
+    store: AppStore;
+  } {
+    let loadCount = 0;
+    const store = setupStore({ focus: "diff" }, dir);
+    store.set({
+      changesets: [
+        {
+          files: [diffFile(path)],
+          id: "changes",
+          label: "Changes",
+          stats: { additions: 0, deletions: 0, files: 1 },
+        },
+      ],
+      lastFile: { index: 0, scope: "changes" },
+      load: () => {
+        loadCount += 1;
+        return Promise.resolve({
+          branch: null,
+          changesets: store.getState().changesets,
+          conflictNotice: null,
+        });
+      },
+    });
+    return { loads: () => loadCount, store };
+  }
+
+  test("a failed suspend skips the editor, tries to restore the screen, and unblocks", async () => {
+    const dir = await makeScratch();
+    const target = join(dir, "s.txt");
+    await writeFile(target, "v1\n");
+    process.env.VISUAL = await writeFakeEditor(dir);
+    // Nothing was suspended, so OpenTUI refuses to resume as well.
+    const resume = mock(() =>
+      Promise.reject(new Error("requires completed suspension")),
+    );
+    setEditorHandlers({
+      resume,
+      suspend: () => Promise.reject(new Error("transition pending")),
+    });
+    const { store } = storeWithFile(dir, "s.txt");
+
+    await editFocusedFile();
+
+    expect(store.getState().editorBusy).toBe(false);
+    expect(store.getState().toast?.kind).toBe("error");
+    expect(store.getState().toast?.message).toContain("transition pending");
+    expect(resume).toHaveBeenCalledTimes(1);
+    expect(await Bun.file(target).text()).toBe("v1\n");
+  });
+
+  test("a failed resume still unblocks and refreshes", async () => {
+    const dir = await makeScratch();
+    const target = join(dir, "r.txt");
+    await writeFile(target, "v1\n");
+    process.env.VISUAL = await writeFakeEditor(dir);
+    setEditorHandlers({
+      resume: () => Promise.reject(new Error("terminal not set up")),
+      suspend: settled,
+    });
+    const { loads, store } = storeWithFile(dir, "r.txt");
+
+    await editFocusedFile();
+
+    expect(await Bun.file(target).text()).toContain("edited");
+    expect(store.getState().editorBusy).toBe(false);
+    expect(store.getState().toast?.kind).toBe("error");
+    expect(store.getState().toast?.message).toContain("terminal not set up");
+    expect(loads()).toBe(1);
   });
 
   test("dispatch wires edit-file to the action and unblocks afterwards", async () => {
