@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { act, useCallback, useEffect, useRef, useState } from "react";
+import { act, useCallback, useRef } from "react";
 import type { ScrollBoxRenderable } from "@opentui/core";
 import { testRender } from "@opentui/react/test-utils";
 
@@ -14,6 +14,7 @@ import { buildStackRows } from "../src/ui/diff-viewer/render/pierre";
 import { measureRenderedRowHeight } from "../src/ui/diff-viewer/render/renderRows";
 import type { DiffNote, DiffViewerFile } from "../src/ui/diff-viewer/types";
 import { resolveTheme } from "../src/ui/theme/resolve";
+import { useScrollMetrics } from "../src/ui/use-scroll-metrics";
 import { describe, expect, test } from "bun:test";
 
 const WIDTH = 78;
@@ -67,29 +68,7 @@ function Harness({
   const attachScrollbox = useCallback((el: ScrollBoxRenderable | null) => {
     scrollRef.current = el;
   }, []);
-  const [metrics, setMetrics] = useState({ scrollTop: 0, viewportHeight: 0 });
-  useEffect(() => {
-    const scroll = scrollRef.current;
-    if (scroll === null) {
-      return;
-    }
-    const bar = scroll.verticalScrollBar;
-    const { viewport } = scroll;
-    const sync = () => {
-      const { height } = viewport;
-      const { scrollTop } = scroll;
-      setMetrics((prev) =>
-        prev.scrollTop === scrollTop && prev.viewportHeight === height
-          ? prev
-          : { scrollTop, viewportHeight: height },
-      );
-    };
-    sync();
-    bar.on("change", sync);
-    return () => {
-      bar.off("change", sync);
-    };
-  }, []);
+  const metrics = useScrollMetrics(scrollRef);
   return (
     <scrollbox height={20} ref={attachScrollbox} width={80}>
       <DiffBody

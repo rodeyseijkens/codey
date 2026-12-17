@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
-import { act, useCallback, useEffect, useRef, useState } from "react";
+import { act, useCallback, useRef } from "react";
 import type { ScrollBoxRenderable } from "@opentui/core";
 import { testRender } from "@opentui/react/test-utils";
 
 import { DiffBody } from "../src/ui/diff-viewer/diff-body";
 import { createDiffViewerFilesFromPatch } from "../src/ui/diff-viewer/model";
 import type { DiffViewerFile } from "../src/ui/diff-viewer/types";
+import { useScrollMetrics } from "../src/ui/use-scroll-metrics";
 import { describe, expect, test } from "bun:test";
 
 const LARGE_LINES = 5000;
@@ -72,29 +73,7 @@ function WindowedHarness({
   wrapLines?: boolean;
 }) {
   const scrollRef = useRef<ScrollBoxRenderable | null>(null);
-  const [metrics, setMetrics] = useState({ scrollTop: 0, viewportHeight: 0 });
-  useEffect(() => {
-    const scroll = scrollRef.current;
-    if (scroll === null) {
-      return;
-    }
-    const bar = scroll.verticalScrollBar;
-    const { viewport } = scroll;
-    const sync = () => {
-      const { height } = viewport;
-      const { scrollTop } = scroll;
-      setMetrics((prev) =>
-        prev.scrollTop === scrollTop && prev.viewportHeight === height
-          ? prev
-          : { scrollTop, viewportHeight: height },
-      );
-    };
-    sync();
-    bar.on("change", sync);
-    return () => {
-      bar.off("change", sync);
-    };
-  }, []);
+  const metrics = useScrollMetrics(scrollRef);
   const attachScrollbox = useCallback((el: ScrollBoxRenderable | null) => {
     scrollRef.current = el;
   }, []);
