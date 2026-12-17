@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.6.1](https://github.com/rodeyseijkens/codey/compare/v0.6.0...v0.6.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* keep the editor flow unblocked when suspend or resume fails ([79a011a](https://github.com/rodeyseijkens/codey/commit/79a011a52934d3989645d21cd52c0298dd94a157))
+* let q quit the pager when stdin is piped ([a03bb1a](https://github.com/rodeyseijkens/codey/commit/a03bb1ab55c84690b81e82d2c6b13de440b45b01))
+* restore the terminal when quitting from the fatal-error screen ([e60fc76](https://github.com/rodeyseijkens/codey/commit/e60fc767e2e4e5b873d313bb2e7ab7a8e756f491))
+* wait for the renderer to suspend before opening the editor ([c9ac34e](https://github.com/rodeyseijkens/codey/commit/c9ac34eccd7ac43dbd509a7bd5949301ad808dc7))
+
 ## [0.6.0](https://github.com/rodeyseijkens/codey/compare/v0.5.0...v0.6.0) (2026-09-30)
 
 
