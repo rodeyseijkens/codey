@@ -78,7 +78,7 @@ function WindowedHarness({
     if (scroll === null) {
       return;
     }
-    const { slider } = scroll.verticalScrollBar;
+    const bar = scroll.verticalScrollBar;
     const { viewport } = scroll;
     const sync = () => {
       const { height } = viewport;
@@ -90,9 +90,9 @@ function WindowedHarness({
       );
     };
     sync();
-    slider.on("change", sync);
+    bar.on("change", sync);
     return () => {
-      slider.off("change", sync);
+      bar.off("change", sync);
     };
   }, []);
   const attachScrollbox = useCallback((el: ScrollBoxRenderable | null) => {

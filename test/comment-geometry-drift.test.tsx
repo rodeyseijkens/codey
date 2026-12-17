@@ -73,7 +73,7 @@ function Harness({
     if (scroll === null) {
       return;
     }
-    const { slider } = scroll.verticalScrollBar;
+    const bar = scroll.verticalScrollBar;
     const { viewport } = scroll;
     const sync = () => {
       const { height } = viewport;
@@ -85,9 +85,9 @@ function Harness({
       );
     };
     sync();
-    slider.on("change", sync);
+    bar.on("change", sync);
     return () => {
-      slider.off("change", sync);
+      bar.off("change", sync);
     };
   }, []);
   return (
