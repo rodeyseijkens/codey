@@ -187,11 +187,11 @@ async function boot(opts: RunOptions): Promise<void> {
 
   renderer = await createCliRenderer(rendererConfig);
   setEditorHandlers({
-    resume: () => {
-      renderer?.resume();
+    resume: async () => {
+      await renderer?.resume();
     },
-    suspend: () => {
-      renderer?.suspend();
+    suspend: async () => {
+      await renderer?.suspend();
     },
   });
   setQuitHandler(() => {
