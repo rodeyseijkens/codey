@@ -26,6 +26,7 @@ import { dimRailColor, neutralRailColor } from "./diff-viewer/render/rowStyle";
 import type { DiffNote } from "./diff-viewer/types";
 import { EM_SPACE, layoutModeIcon } from "./icons";
 import { resolveTheme } from "./theme/resolve";
+import { useScrollMetrics } from "./use-scroll-metrics";
 
 function resolveViewMode(
   layoutMode: string,
@@ -268,10 +269,6 @@ export function DiffPane() {
   const railRows = Math.max(0, dims.height - 2);
   const scrollRef = useRef<ScrollBoxRenderable | null>(null);
   const [cursorOffset, setCursorOffset] = useState(0);
-  const [scrollMetrics, setScrollMetrics] = useState({
-    scrollTop: 0,
-    viewportHeight: 0,
-  });
   const [forceScrollToTop, setForceScrollToTop] = useState(false);
   const [pendingFirstChange, setPendingFirstChange] = useState<number | null>(
     null,
@@ -311,6 +308,7 @@ export function DiffPane() {
   );
   const [hunkFile] = hunkFiles;
   const hasDiffContent = hunkFile !== undefined;
+  const scrollMetrics = useScrollMetrics(scrollRef, hasDiffContent);
   const internalFile = useMemo(
     () => (hunkFile ? toInternalDiffFile(hunkFile) : undefined),
     [hunkFile],
@@ -403,31 +401,6 @@ export function DiffPane() {
     });
     return off;
   }, [rows]);
-
-  useEffect(() => {
-    const scroll = scrollRef.current;
-    if (!(hasDiffContent && scroll !== null)) {
-      return;
-    }
-    const { viewport } = scroll;
-    const bar = scroll.verticalScrollBar;
-    const sync = () => {
-      const { height } = viewport;
-      const { scrollTop } = scroll;
-      setScrollMetrics((prev) =>
-        prev.scrollTop === scrollTop && prev.viewportHeight === height
-          ? prev
-          : { scrollTop, viewportHeight: height },
-      );
-    };
-    sync();
-    bar.on("change", sync);
-    viewport.on("resize", sync);
-    return () => {
-      bar.off("change", sync);
-      viewport.off("resize", sync);
-    };
-  }, [hasDiffContent]);
 
   useEffect(() => {
     if (file?.path !== prevFilePathRef.current) {
